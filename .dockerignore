@@ -1,0 +1,9 @@
+.git
+.env
+frontend
+**/.vs
+**/obj
+**/bin
+**/.build
+**/TestResults
+

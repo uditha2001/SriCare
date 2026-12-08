@@ -1,0 +1,12 @@
+<api xmlns="http://ws.apache.org/ns/synapse" name="SriCareHealth" context="/health">
+  <resource methods="GET" uri-template="/live"><inSequence>
+    <payloadFactory media-type="json"><format>{"status":"ready"}</format><args/></payloadFactory>
+      <property name="HTTP_SC" value="200" scope="axis2"/>
+      <respond/>
+  </inSequence><faultSequence><sequence key="SriCareFault"/></faultSequence></resource>
+  <resource methods="GET" uri-template="/ready"><inSequence>
+    <payloadFactory media-type="json"><format>{"status":"ready"}</format><args/></payloadFactory>
+      <property name="HTTP_SC" value="200" scope="axis2"/>
+      <respond/>
+  </inSequence><faultSequence><sequence key="SriCareFault"/></faultSequence></resource>
+</api>

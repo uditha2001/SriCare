@@ -1,0 +1,14 @@
+{
+  "service": {
+    "id": "wso2-compose",
+    "name": "wso2",
+    "address": "wso2-micro-integrator",
+    "port": 8290,
+    "tags": ["sricare", "esb"],
+    "check": {
+      "http": "http://wso2-micro-integrator:8290/health/ready",
+      "interval": "5s",
+      "timeout": "2s"
+    }
+  }
+}

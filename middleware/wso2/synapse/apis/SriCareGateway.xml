@@ -1,0 +1,56 @@
+<api xmlns="http://ws.apache.org/ns/synapse" name="SriCareGateway" context="/api/v1/gateway">
+  <resource methods="POST" uri-template="/payments"><inSequence>
+    <property name="vendorKey" expression="$trp:X-Internal-Key" scope="default"/>
+    <property name="correlation" expression="$trp:X-Correlation-Id" scope="default"/>
+    <property name="uri.var.service" value="gateway"/>
+    <script language="js"><![CDATA[
+var p = mc.getPayloadJSON();
+var { paymentId, amount, currency, correlationId } = p;
+mc.setProperty("vendorRequest", JSON.stringify({ paymentId, amount, currency, correlationId }));
+]]></script>
+    <sequence key="SriCareResolve"/>
+    <property name="X-Internal-Key" expression="$ctx:vendorKey" scope="transport"/>
+    <property name="X-Correlation-Id" expression="$ctx:correlation" scope="transport"/>
+    <script language="js"><![CDATA[
+mc.setPayloadJSON(JSON.parse(String(mc.getProperty("vendorRequest"))));
+]]></script>
+    <property name="messageType" value="application/json" scope="axis2"/>
+    <property name="uri.var.target" expression="concat($ctx:backendBase, '/api/v1/gateway/payments')" scope="default"/>
+    <property name="HTTP_METHOD" value="POST" scope="axis2"/>
+    <call><endpoint><http method="post" uri-template="{uri.var.target}">
+          <timeout><duration>4500</duration><responseAction>fault</responseAction></timeout>
+          <suspendOnFailure><initialDuration>-1</initialDuration></suspendOnFailure>
+          <markForSuspension><retriesBeforeSuspension>0</retriesBeforeSuspension></markForSuspension>
+        </http></endpoint></call>
+    <filter source="$axis2:HTTP_SC" regex="2[0-9][0-9]"><then/><else><respond/></else></filter>
+    <script language="js"><![CDATA[
+var r = mc.getPayloadJSON();
+mc.setPayloadJSON({ paymentId: r.paymentId, transactionId: r.transactionId, status: r.status, amount: r.amount, currency: r.currency, checkoutUrl: r.checkoutUrl });
+]]></script>
+    <property name="messageType" value="application/json" scope="axis2"/>
+    <respond/>
+  </inSequence><faultSequence><sequence key="SriCareFault"/></faultSequence></resource>
+  <resource methods="GET" uri-template="/payments/{id}"><inSequence>
+    <property name="vendorKey" expression="$trp:X-Internal-Key" scope="default"/>
+    <property name="correlation" expression="$trp:X-Correlation-Id" scope="default"/>
+    <property name="uri.var.service" value="gateway"/>
+    <sequence key="SriCareResolve"/>
+    <property name="X-Internal-Key" expression="$ctx:vendorKey" scope="transport"/>
+    <property name="X-Correlation-Id" expression="$ctx:correlation" scope="transport"/>
+    <property name="NO_ENTITY_BODY" value="true" scope="axis2"/>
+    <property name="uri.var.target" expression="concat($ctx:backendBase, '/api/v1/gateway/payments/', $ctx:uri.var.id)" scope="default"/>
+    <property name="HTTP_METHOD" value="GET" scope="axis2"/>
+    <call><endpoint><http method="get" uri-template="{uri.var.target}">
+          <timeout><duration>4500</duration><responseAction>fault</responseAction></timeout>
+          <suspendOnFailure><initialDuration>-1</initialDuration></suspendOnFailure>
+          <markForSuspension><retriesBeforeSuspension>0</retriesBeforeSuspension></markForSuspension>
+        </http></endpoint></call>
+    <filter source="$axis2:HTTP_SC" regex="2[0-9][0-9]"><then/><else><respond/></else></filter>
+    <script language="js"><![CDATA[
+var r = mc.getPayloadJSON();
+mc.setPayloadJSON({ paymentId: r.paymentId, transactionId: r.transactionId, status: r.status, amount: r.amount, currency: r.currency, checkoutUrl: r.checkoutUrl });
+]]></script>
+    <property name="messageType" value="application/json" scope="axis2"/>
+    <respond/>
+  </inSequence><faultSequence><sequence key="SriCareFault"/></faultSequence></resource>
+</api>

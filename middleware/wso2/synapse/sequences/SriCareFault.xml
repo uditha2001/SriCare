@@ -1,0 +1,5 @@
+<sequence xmlns="http://ws.apache.org/ns/synapse" name="SriCareFault">
+  <payloadFactory media-type="json"><format>{"title":"Integration dependency unavailable","status":503}</format><args/></payloadFactory>
+      <property name="HTTP_SC" value="503" scope="axis2"/>
+      <respond/>
+</sequence>

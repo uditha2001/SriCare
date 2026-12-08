@@ -1,0 +1,41 @@
+<api xmlns="http://ws.apache.org/ns/synapse" name="SriCareAlerts" context="/integration/alerts">
+  <resource methods="POST" uri-template="/service-issue"><inSequence>
+    <property name="expectedKey" expression="get-property('env','ALERT_INTERNAL_KEY')" scope="default"/>
+    <filter xpath="string-length($ctx:expectedKey) &gt; 0 and $trp:X-Internal-Key = $ctx:expectedKey"><then/><else><payloadFactory media-type="json"><format>{"title":"Unauthorized","status":401}</format><args/></payloadFactory>
+      <property name="HTTP_SC" value="401" scope="axis2"/>
+      <respond/></else></filter>
+    <script language="js"><![CDATA[
+var input = mc.getPayloadJSON();
+var uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+if (!uuid.test(input.customerId) || !uuid.test(input.eventId) || typeof input.reference !== "string" || !input.reference.trim() || input.reference.length > 200) {
+    mc.setProperty("valid", "false");
+} else {
+    mc.setProperty("valid", "true");
+    var payload = { MessageId: input.eventId, MessageType: "ServiceIssueReported", MessageVersion: 1,
+        OccurredAt: new Date().toISOString(), CorrelationId: input.eventId,
+        Payload: { CustomerId: input.customerId, Reference: input.reference } };
+    mc.setPayloadJSON({ properties: { delivery_mode: 2, content_type: "application/json", message_id: input.eventId },
+        routing_key: "service.issue.reported", payload: JSON.stringify(payload), payload_encoding: "string" });
+}
+]]></script>
+    <filter source="$ctx:valid" regex="true"><then/><else><payloadFactory media-type="json"><format>{"title":"Invalid service issue","status":400}</format><args/></payloadFactory>
+      <property name="HTTP_SC" value="400" scope="axis2"/>
+      <respond/></else></filter>
+    <property name="REST_URL_POSTFIX" action="remove" scope="axis2"/>
+    <property name="X-Internal-Key" action="remove" scope="transport"/>
+    <property name="Authorization" expression="concat('Basic ', base64Encode(concat('sricare-esb:', get-property('env','BROKER_ESB_PASSWORD'))))" scope="transport"/>
+    <property name="messageType" value="application/json" scope="axis2"/>
+    <property name="uri.var.alertTarget" expression="concat(get-property('env','BROKER_HTTP_URL'), '/api/exchanges/sricare/sricare.events/publish')"/>
+    <property name="HTTP_METHOD" value="PUT" scope="axis2"/>
+    <call><endpoint><http method="put" uri-template="{uri.var.alertTarget}">
+          <timeout><duration>4500</duration><responseAction>fault</responseAction></timeout>
+          <suspendOnFailure><initialDuration>-1</initialDuration></suspendOnFailure>
+          <markForSuspension><retriesBeforeSuspension>0</retriesBeforeSuspension></markForSuspension>
+        </http></endpoint></call>
+    <filter source="json-eval($.routed)" regex="true"><then><payloadFactory media-type="json"><format>{"accepted":true}</format><args/></payloadFactory>
+      <property name="HTTP_SC" value="202" scope="axis2"/>
+      <respond/></then><else><payloadFactory media-type="json"><format>{"title":"Event could not be routed","status":503}</format><args/></payloadFactory>
+      <property name="HTTP_SC" value="503" scope="axis2"/>
+      <respond/></else></filter>
+  </inSequence><faultSequence><sequence key="SriCareFault"/></faultSequence></resource>
+</api>

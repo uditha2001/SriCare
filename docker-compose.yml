@@ -1,0 +1,274 @@
+x-business-environment: &business
+  ASPNETCORE_ENVIRONMENT: Development
+  Database__MigrateOnStartup: 'true'
+  Demo__Enabled: ${DEMO_ENABLED:-false}
+  Demo__IntegrationEndpoints: ${DEMO_INTEGRATIONS:-false}
+  Security__JwtKey: ${JWT_KEY:?Set JWT_KEY in .env}
+  Security__RedirectHttps: 'false'
+  Consul__Url: http://consul:8500
+
+x-dotnet-health: &dotnet-health
+  test: ['CMD', 'bash', '-ec', 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r line <&3; [[ "$$line" == *" 200 "* ]]']
+  interval: 10s
+  timeout: 4s
+  retries: 12
+  start_period: 20s
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:5432:5432'
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sricare_bootstrap}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Set IDENTITY_DB_PASSWORD in .env}
+      CUSTOMER_DB_PASSWORD: ${CUSTOMER_DB_PASSWORD:?Set CUSTOMER_DB_PASSWORD in .env}
+      CORE_DB_PASSWORD: ${CORE_DB_PASSWORD:?Set CORE_DB_PASSWORD in .env}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init/01-databases.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d postgres']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  identity:
+    restart: unless-stopped
+    healthcheck: *dotnet-health
+    build:
+      context: .
+      dockerfile: backend/IdentityService/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *business
+      Consul__ServiceName: identity
+      Broker__Uri: amqp://sricare-app:${BROKER_APP_PASSWORD:?Set BROKER_APP_PASSWORD}@rabbitmq:5672/sricare
+      Security__InternalKey: ${IDENTITY_INTERNAL_KEY:?Set IDENTITY_INTERNAL_KEY in .env}
+      ConnectionStrings__Database: 'Host=postgres;Database=sricare_identity_db;Username=sricare_identity;Password=${IDENTITY_DB_PASSWORD:?Set IDENTITY_DB_PASSWORD in .env}'
+      Integrations__Customer__BaseUrl: http://customer:8080
+      Integrations__Customer__ServiceName: customer
+      Integrations__Customer__Key: ${CUSTOMER_INTERNAL_KEY:?Set CUSTOMER_INTERNAL_KEY in .env}
+      Security__OtpKey: ${OTP_KEY:?Set OTP_KEY in .env}
+      Security__AuthRequestsPerMinute: ${AUTH_REQUESTS_PER_MINUTE:-20}
+      Security__KeyDirectory: /app/keys
+      Demo__AdminPassword: ${DEMO_ADMIN_PASSWORD:-}
+      Security__NoticeKey: ${NOTICE_KEY:?Set NOTICE_KEY in .env}
+    volumes:
+      - identity-keys:/app/keys
+  customer:
+    restart: unless-stopped
+    healthcheck: *dotnet-health
+    build:
+      context: .
+      dockerfile: backend/CustomerService/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *business
+      Consul__ServiceName: customer
+      Security__InternalKey: ${CUSTOMER_INTERNAL_KEY:?Set CUSTOMER_INTERNAL_KEY in .env}
+      ConnectionStrings__Database: 'Host=postgres;Database=sricare_customer_db;Username=sricare_customer;Password=${CUSTOMER_DB_PASSWORD:?Set CUSTOMER_DB_PASSWORD in .env}'
+  core:
+    restart: unless-stopped
+    healthcheck: *dotnet-health
+    build:
+      context: .
+      dockerfile: backend/CoreService/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *business
+      Consul__ServiceName: core
+      BillingSchedule__Enabled: ${BILLING_SCHEDULE_ENABLED:-true}
+      BillingSchedule__MonthlyEnabled: ${BILLING_MONTHLY_ENABLED:-false}
+      Broker__Uri: amqp://sricare-app:${BROKER_APP_PASSWORD:?Set BROKER_APP_PASSWORD}@rabbitmq:5672/sricare
+      Security__InternalKey: ${CORE_INTERNAL_KEY:?Set CORE_INTERNAL_KEY in .env}
+      ConnectionStrings__Database: 'Host=postgres;Database=sricare_core_db;Username=sricare_core;Password=${CORE_DB_PASSWORD:?Set CORE_DB_PASSWORD in .env}'
+      Integrations__Customer__BaseUrl: http://customer:8080
+      Integrations__Customer__ServiceName: customer
+      Integrations__Customer__Key: ${CUSTOMER_INTERNAL_KEY:?Set CUSTOMER_INTERNAL_KEY in .env}
+      Integrations__Provisioning__BaseUrl: http://wso2-micro-integrator:8290
+      Integrations__Provisioning__ServiceName: wso2
+      Integrations__Provisioning__Key: ${PROVISIONING_INTERNAL_KEY:?Set PROVISIONING_INTERNAL_KEY in .env}
+  payment:
+    restart: unless-stopped
+    healthcheck: *dotnet-health
+    build:
+      context: .
+      dockerfile: backend/paymentService/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *business
+      Consul__ServiceName: payment
+      Broker__Uri: amqp://sricare-app:${BROKER_APP_PASSWORD:?Set BROKER_APP_PASSWORD}@rabbitmq:5672/sricare
+      Security__InternalKey: ${PAYMENT_INTERNAL_KEY:?Set PAYMENT_INTERNAL_KEY in .env}
+      ConnectionStrings__Database: 'Host=postgres;Database=sricare_payment_db;Username=sricare_payment;Password=${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}'
+      Integrations__Billing__BaseUrl: http://core:8080
+      Integrations__Billing__ServiceName: core
+      Integrations__Billing__Key: ${CORE_INTERNAL_KEY:?Set CORE_INTERNAL_KEY in .env}
+      Integrations__Gateway__BaseUrl: http://wso2-micro-integrator:8290
+      Integrations__Gateway__ServiceName: wso2
+      Integrations__Gateway__Key: ${GATEWAY_INTERNAL_KEY:?Set GATEWAY_INTERNAL_KEY in .env}
+      Security__WebhookKey: ${WEBHOOK_KEY:?Set WEBHOOK_KEY in .env}
+  notification:
+    restart: unless-stopped
+    healthcheck: *dotnet-health
+    build:
+      context: .
+      dockerfile: backend/NotificationService/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *business
+      Consul__ServiceName: notification
+      Broker__Uri: amqp://sricare-app:${BROKER_APP_PASSWORD:?Set BROKER_APP_PASSWORD}@rabbitmq:5672/sricare
+      Security__InternalKey: ${NOTIFICATION_INTERNAL_KEY:?Set NOTIFICATION_INTERNAL_KEY in .env}
+      ConnectionStrings__Database: 'Host=postgres;Database=sricare_notification_db;Username=sricare_notification;Password=${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}'
+      Integrations__Customer__BaseUrl: http://customer:8080
+      Integrations__Customer__ServiceName: customer
+      Integrations__Customer__Key: ${CUSTOMER_INTERNAL_KEY:?Set CUSTOMER_INTERNAL_KEY in .env}
+      Security__NoticeKey: ${NOTICE_KEY:?Set NOTICE_KEY in .env}
+      Delivery__FailRecipient: ${NOTIFICATION_FAIL_RECIPIENT:-}
+      Delivery__RetrySeconds: ${NOTIFICATION_RETRY_SECONDS:-15}
+      Delivery__MaxAttempts: ${NOTIFICATION_MAX_ATTEMPTS:-3}
+  provisioning:
+    restart: unless-stopped
+    healthcheck: *dotnet-health
+    build:
+      context: .
+      dockerfile: backend/MockProvisioningService/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Consul__Url: http://consul:8500
+      Consul__ServiceName: provisioning
+      Demo__IntegrationEndpoints: ${DEMO_INTEGRATIONS:-false}
+      Security__InternalKey: ${PROVISIONING_INTERNAL_KEY:?Set PROVISIONING_INTERNAL_KEY in .env}
+      Simulation__FailureCode: ${PROVISIONING_FAILURE_CODE:-}
+      Simulation__DelayMilliseconds: ${PROVISIONING_DELAY_MILLISECONDS:-0}
+  gateway:
+    restart: unless-stopped
+    healthcheck: *dotnet-health
+    build:
+      context: .
+      dockerfile: backend/MockPaymentGateway/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Consul__Url: http://consul:8500
+      Consul__ServiceName: gateway
+      Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: Warning
+      Demo__IntegrationEndpoints: ${DEMO_INTEGRATIONS:-false}
+      Security__InternalKey: ${GATEWAY_INTERNAL_KEY:?Set GATEWAY_INTERNAL_KEY in .env}
+      Security__WebhookKey: ${WEBHOOK_KEY:?Set WEBHOOK_KEY in .env}
+      Gateway__PublicUrl: ${WEB_PUBLIC_URL:-http://127.0.0.1:5080}
+      Gateway__ReturnUrl: ${WEB_PUBLIC_URL:-http://127.0.0.1:5080}
+      Gateway__WebhookUrl: http://payment:8080/api/v1/payments/webhooks/mock-gateway
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: sricare-admin
+      RABBITMQ_DEFAULT_PASS: ${BROKER_ADMIN_PASSWORD:?Set BROKER_ADMIN_PASSWORD}
+    ports:
+      - '127.0.0.1:15672:15672'
+    volumes:
+      - broker-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 10s
+      timeout: 6s
+      retries: 12
+  rabbitmq-init:
+    image: curlimages/curl:8.14.1
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    entrypoint: ['/bin/sh', '/setup/init.sh']
+    environment:
+      BROKER_ADMIN_PASSWORD: ${BROKER_ADMIN_PASSWORD:?Set BROKER_ADMIN_PASSWORD}
+      BROKER_APP_PASSWORD: ${BROKER_APP_PASSWORD:?Set BROKER_APP_PASSWORD}
+      BROKER_ESB_PASSWORD: ${BROKER_ESB_PASSWORD:?Set BROKER_ESB_PASSWORD}
+    volumes:
+      - ./middleware/rabbitmq/init.sh:/setup/init.sh:ro
+  consul:
+    image: hashicorp/consul:1.21
+    command: ['agent', '-server', '-bootstrap-expect=1', '-client=0.0.0.0', '-ui', '-data-dir=/consul/data', '-config-dir=/consul/config']
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8500:8500'
+    volumes:
+      - consul-data:/consul/data
+      - ./middleware/consul/wso2.json:/consul/config/wso2.json:ro
+    healthcheck:
+      test: ['CMD', 'consul', 'members']
+      interval: 10s
+      timeout: 3s
+      retries: 12
+  wso2-micro-integrator:
+    build:
+      context: .
+      dockerfile: middleware/wso2/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      rabbitmq-init:
+        condition: service_completed_successfully
+    environment:
+      JAVA_OPTS: '-Xms128m -Xmx512m'
+      CONSUL_HTTP_URL: http://consul:8500
+      BROKER_HTTP_URL: http://rabbitmq:15672
+      ALERT_INTERNAL_KEY: ${ALERT_INTERNAL_KEY:?Set ALERT_INTERNAL_KEY}
+      BROKER_ESB_PASSWORD: ${BROKER_ESB_PASSWORD:?Set BROKER_ESB_PASSWORD}
+    healthcheck:
+      test: ['CMD', 'bash', '-ec', 'exec 3<>/dev/tcp/127.0.0.1/8290; printf "GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r line <&3; [[ "$$line" == *" 200 "* ]]']
+      interval: 10s
+      timeout: 4s
+      retries: 15
+      start_period: 30s
+  api-gateway:
+    build:
+      context: .
+      dockerfile: backend/SriCare.ApiGateway/Dockerfile
+    restart: unless-stopped
+    healthcheck: *dotnet-health
+    environment:
+      <<: *business
+      Consul__ServiceName: api-gateway
+      Logging__LogLevel__Yarp: Warning
+      Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: Warning
+      Gateway__AllowedOrigins__0: ${WEB_PUBLIC_URL:-http://127.0.0.1:5080}
+      Gateway__AllowedOrigins__1: http://127.0.0.1:5173
+    ports:
+      - '127.0.0.1:8080:8080'
+  web-frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - api-gateway
+    ports:
+      - '127.0.0.1:5080:8080'
+volumes:
+  postgres-data:
+  identity-keys:
+  broker-data:
+  consul-data:
+

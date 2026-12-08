@@ -1,23 +1,27 @@
-var builder = WebApplication.CreateBuilder(args);
+﻿using SriCare.CoreService;
+using SriCare.CoreService.Modules.Billing;
+using SriCare.CoreService.Modules.Catalog;
+using SriCare.CoreService.Modules.Subscription;
+using SriCare.Hosting;
 
-// Add services to the container.
+var builder = WebApplication.CreateBuilder(args).AddService();
+builder.AddDatabase<CoreDbContext>();
+builder.AddOutbox<CoreDbContext>();
+builder.AddBrokerConsumer<BillingService>("sricare.core.", (service, message, ct) => service.ApplyPaymentAsync(message, ct));
+builder.AddRemote<ICustomerServiceClient, CustomerServiceClient>("Customer");
+builder.AddRemote<IProvisioningClient, ProvisioningClient>("Provisioning");
+builder.Services.AddScoped<CatalogService>();
+builder.Services.AddScoped<SubscriptionService>();
+builder.Services.AddScoped<BillingService>();
+if (builder.Configuration.GetValue<bool>("BillingSchedule:Enabled"))
+    builder.Services.AddHostedService<BillingSchedule>();
+if (builder.Configuration.GetValue<bool>("BillingSchedule:Enabled"))
+    builder.Services.AddHostedService<BillingSchedule>();
 
-builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-
-var app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
-
-app.UseHttpsRedirection();
-
-app.UseAuthorization();
-
-app.MapControllers();
-
-app.Run();
+var app = builder.BuildService();
+app.MapCatalog();
+app.MapSubscriptions();
+app.MapBilling();
+app.MapDevelopmentOutbox<CoreDbContext>();
+await app.InitializeAsync<CoreDbContext>(CoreSeed.SeedAsync);
+await app.RunAsync();

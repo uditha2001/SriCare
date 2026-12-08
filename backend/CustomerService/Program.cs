@@ -1,23 +1,11 @@
-var builder = WebApplication.CreateBuilder(args);
+﻿using SriCare.CustomerService;
+using SriCare.Hosting;
 
-// Add services to the container.
+var builder = WebApplication.CreateBuilder(args).AddService();
+builder.AddDatabase<CustomerDbContext>();
+builder.Services.AddScoped<CustomerDirectory>();
 
-builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-
-var app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
-
-app.UseHttpsRedirection();
-
-app.UseAuthorization();
-
-app.MapControllers();
-
-app.Run();
+var app = builder.BuildService();
+app.MapCustomers();
+await app.InitializeAsync<CustomerDbContext>(CustomerDirectory.SeedAsync);
+await app.RunAsync();

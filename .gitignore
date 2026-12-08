@@ -1,0 +1,8 @@
+.env
+**/.vs/
+**/bin/
+**/obj/
+**/.build/
+TestResults/
+frontend/node_modules/
+frontend/dist/

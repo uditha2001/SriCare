@@ -1,0 +1,7 @@
+services:
+  notification:
+    ports:
+      - '127.0.0.1:5105:8080'
+  wso2-micro-integrator:
+    ports:
+      - '127.0.0.1:8290:8290'

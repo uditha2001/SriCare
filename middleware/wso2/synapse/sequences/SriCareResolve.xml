@@ -1,0 +1,23 @@
+<sequence xmlns="http://ws.apache.org/ns/synapse" name="SriCareResolve">
+    <property name="REST_URL_POSTFIX" action="remove" scope="axis2"/>
+    <property name="HTTP_METHOD" value="GET" scope="axis2"/>
+    <property name="NO_ENTITY_BODY" value="true" scope="axis2"/>
+    <property name="Authorization" action="remove" scope="transport"/>
+    <property name="X-Internal-Key" action="remove" scope="transport"/>
+    <property name="uri.var.consulLookup" expression="concat(get-property('env','CONSUL_HTTP_URL'), '/v1/health/service/', $ctx:uri.var.service, '?passing=true')"/>
+    <call><endpoint><http method="get" uri-template="{uri.var.consulLookup}">
+          <timeout><duration>4500</duration><responseAction>fault</responseAction></timeout>
+          <suspendOnFailure><initialDuration>-1</initialDuration></suspendOnFailure>
+          <markForSuspension><retriesBeforeSuspension>0</retriesBeforeSuspension></markForSuspension>
+        </http></endpoint></call>
+    <filter source="json-eval($[0].Service.Address)" regex=".+">
+        <then><property name="serviceAddress" expression="json-eval($[0].Service.Address)" scope="default"/>
+              <property name="servicePort" expression="json-eval($[0].Service.Port)" scope="default"/>
+              <property name="backendBase" expression="concat('http://', $ctx:serviceAddress, ':', $ctx:servicePort)" scope="default"/>
+        </then><else><payloadFactory media-type="json"><format>{"title":"No healthy integration destination","status":503}</format><args/></payloadFactory>
+      <property name="HTTP_SC" value="503" scope="axis2"/>
+      <respond/></else>
+    </filter>
+    <property name="NO_ENTITY_BODY" action="remove" scope="axis2"/>
+    <property name="REST_URL_POSTFIX" action="remove" scope="axis2"/>
+</sequence>

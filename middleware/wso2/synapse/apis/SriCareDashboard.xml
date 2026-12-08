@@ -1,0 +1,73 @@
+<api xmlns="http://ws.apache.org/ns/synapse" name="SriCareDashboard" context="/api/v1/dashboard">
+  <resource methods="GET" uri-template="/"><inSequence>
+    <property name="caller" expression="$trp:Authorization" scope="default"/>
+    <property name="correlation" expression="$trp:X-Correlation-Id" scope="default"/>
+    <property name="uri.var.service" value="customer"/>
+    <sequence key="SriCareResolve"/>
+    <property name="Authorization" expression="$ctx:caller" scope="transport"/>
+    <property name="X-Correlation-Id" expression="$ctx:correlation" scope="transport"/>
+    <property name="NO_ENTITY_BODY" value="true" scope="axis2"/>
+    <property name="REST_URL_POSTFIX" action="remove" scope="axis2"/>
+    <property name="uri.var.target" expression="concat($ctx:backendBase, '/api/v1/customers/me')" scope="default"/>
+    <call><endpoint><http method="get" uri-template="{uri.var.target}">
+          <timeout><duration>4500</duration><responseAction>fault</responseAction></timeout>
+          <suspendOnFailure><initialDuration>-1</initialDuration></suspendOnFailure>
+          <markForSuspension><retriesBeforeSuspension>0</retriesBeforeSuspension></markForSuspension>
+        </http></endpoint></call>
+    <filter source="$axis2:HTTP_SC" regex="2[0-9][0-9]"><then/><else><respond/></else></filter>
+    <script language="js"><![CDATA[
+mc.setProperty("profile", JSON.stringify(mc.getPayloadJSON()));
+]]></script>
+    <property name="Authorization" expression="$ctx:caller" scope="transport"/>
+    <property name="X-Correlation-Id" expression="$ctx:correlation" scope="transport"/>
+    <property name="NO_ENTITY_BODY" value="true" scope="axis2"/>
+    <property name="REST_URL_POSTFIX" action="remove" scope="axis2"/>
+    <property name="uri.var.target" expression="concat($ctx:backendBase, '/api/v1/customers/me/subscribers')" scope="default"/>
+    <call><endpoint><http method="get" uri-template="{uri.var.target}">
+          <timeout><duration>4500</duration><responseAction>fault</responseAction></timeout>
+          <suspendOnFailure><initialDuration>-1</initialDuration></suspendOnFailure>
+          <markForSuspension><retriesBeforeSuspension>0</retriesBeforeSuspension></markForSuspension>
+        </http></endpoint></call>
+    <filter source="$axis2:HTTP_SC" regex="2[0-9][0-9]"><then/><else><respond/></else></filter>
+    <script language="js"><![CDATA[
+mc.setProperty("subscribers", JSON.stringify(mc.getPayloadJSON()));
+]]></script>
+    <property name="uri.var.service" value="core"/>
+    <sequence key="SriCareResolve"/>
+    <property name="Authorization" expression="$ctx:caller" scope="transport"/>
+    <property name="X-Correlation-Id" expression="$ctx:correlation" scope="transport"/>
+    <property name="NO_ENTITY_BODY" value="true" scope="axis2"/>
+    <property name="REST_URL_POSTFIX" action="remove" scope="axis2"/>
+    <property name="uri.var.target" expression="concat($ctx:backendBase, '/api/v1/subscriptions')" scope="default"/>
+    <call><endpoint><http method="get" uri-template="{uri.var.target}">
+          <timeout><duration>4500</duration><responseAction>fault</responseAction></timeout>
+          <suspendOnFailure><initialDuration>-1</initialDuration></suspendOnFailure>
+          <markForSuspension><retriesBeforeSuspension>0</retriesBeforeSuspension></markForSuspension>
+        </http></endpoint></call>
+    <filter source="$axis2:HTTP_SC" regex="2[0-9][0-9]"><then/><else><respond/></else></filter>
+    <script language="js"><![CDATA[
+mc.setProperty("subscriptions", JSON.stringify(mc.getPayloadJSON()));
+]]></script>
+    <property name="Authorization" expression="$ctx:caller" scope="transport"/>
+    <property name="X-Correlation-Id" expression="$ctx:correlation" scope="transport"/>
+    <property name="NO_ENTITY_BODY" value="true" scope="axis2"/>
+    <property name="REST_URL_POSTFIX" action="remove" scope="axis2"/>
+    <property name="uri.var.target" expression="concat($ctx:backendBase, '/api/v1/bills/outstanding')" scope="default"/>
+    <call><endpoint><http method="get" uri-template="{uri.var.target}">
+          <timeout><duration>4500</duration><responseAction>fault</responseAction></timeout>
+          <suspendOnFailure><initialDuration>-1</initialDuration></suspendOnFailure>
+          <markForSuspension><retriesBeforeSuspension>0</retriesBeforeSuspension></markForSuspension>
+        </http></endpoint></call>
+    <filter source="$axis2:HTTP_SC" regex="2[0-9][0-9]"><then/><else><respond/></else></filter>
+    <script language="js"><![CDATA[
+mc.setProperty("outstanding", JSON.stringify(mc.getPayloadJSON()));
+]]></script>
+    <script language="js"><![CDATA[
+function value(name) { return JSON.parse(String(mc.getProperty(name))); }
+mc.setPayloadJSON({ profile: value("profile"), subscribers: value("subscribers"), subscriptions: value("subscriptions"), outstanding: value("outstanding") });
+]]></script>
+    <property name="NO_ENTITY_BODY" action="remove" scope="axis2"/>
+    <property name="messageType" value="application/json" scope="axis2"/>
+    <respond/>
+  </inSequence><faultSequence><sequence key="SriCareFault"/></faultSequence></resource>
+</api>

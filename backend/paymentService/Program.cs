@@ -1,23 +1,16 @@
-var builder = WebApplication.CreateBuilder(args);
+﻿using SriCare.Hosting;
+using SriCare.PaymentService;
 
-// Add services to the container.
+var builder = WebApplication.CreateBuilder(args).AddService();
+builder.AddDatabase<PaymentDbContext>();
+builder.AddOutbox<PaymentDbContext>();
+builder.AddRemote<IBillingServiceClient, BillingServiceClient>("Billing");
+builder.AddRemote<IPaymentGateway, MockPaymentGatewayAdapter>("Gateway");
+builder.Services.AddSingleton<WebhookSignatures>();
+builder.Services.AddScoped<PaymentProcessor>();
 
-builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-
-var app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
-
-app.UseHttpsRedirection();
-
-app.UseAuthorization();
-
-app.MapControllers();
-
-app.Run();
+var app = builder.BuildService();
+app.MapPayments();
+app.MapDevelopmentOutbox<PaymentDbContext>();
+await app.InitializeAsync<PaymentDbContext>();
+await app.RunAsync();

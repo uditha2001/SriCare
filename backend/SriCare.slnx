@@ -1,10 +1,14 @@
 <Solution>
-  <Project Path="ApiGateway/ApiGateway.csproj" />
+  <Project Path="SriCare.ApiGateway/SriCare.ApiGateway.csproj" />
   <Project Path="ChatService/ChatService.csproj" />
   <Project Path="CoreService/CoreService.csproj" />
   <Project Path="CustomerService/CustomerService.csproj" />
   <Project Path="IdentityService/IdentityService.csproj" />
   <Project Path="NotificationService/NotificationService.csproj" />
   <Project Path="paymentService/paymentService.csproj" />
-  <Project Path="ServiceOrchestrator/ServiceOrchestrator.csproj" />
+  <Project Path="MockProvisioningService/MockProvisioningService.csproj" />
+  <Project Path="MockPaymentGateway/MockPaymentGateway.csproj" />
+  <Project Path="SriCare.Contracts/SriCare.Contracts.csproj" />
+  <Project Path="SriCare.Hosting/SriCare.Hosting.csproj" />
+  <Project Path="SriCare.Tests/SriCare.Tests.csproj" />
 </Solution>
