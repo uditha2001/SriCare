@@ -17,7 +17,7 @@ x-dotnet-health: &dotnet-health
 services:
   postgres:
     image: postgres:18-alpine
-    restart: unless-stopped
+    restart: "no"
     ports:
       - '127.0.0.1:5432:5432'
     environment:
@@ -38,7 +38,7 @@ services:
       timeout: 3s
       retries: 15
   identity:
-    restart: unless-stopped
+    restart: "no"
     healthcheck: *dotnet-health
     build:
       context: .
@@ -65,7 +65,7 @@ services:
     volumes:
       - identity-keys:/app/keys
   customer:
-    restart: unless-stopped
+    restart: "no"
     healthcheck: *dotnet-health
     build:
       context: .
@@ -79,7 +79,7 @@ services:
       Security__InternalKey: ${CUSTOMER_INTERNAL_KEY:?Set CUSTOMER_INTERNAL_KEY in .env}
       ConnectionStrings__Database: 'Host=postgres;Timeout=60;Database=sricare_customer_db;Username=sricare_customer;Password=${CUSTOMER_DB_PASSWORD:?Set CUSTOMER_DB_PASSWORD in .env}'
   core:
-    restart: unless-stopped
+    restart: "no"
     healthcheck: *dotnet-health
     build:
       context: .
@@ -104,7 +104,7 @@ services:
       Integrations__Provisioning__ServiceName: wso2
       Integrations__Provisioning__Key: ${PROVISIONING_INTERNAL_KEY:?Set PROVISIONING_INTERNAL_KEY in .env}
   payment:
-    restart: unless-stopped
+    restart: "no"
     healthcheck: *dotnet-health
     build:
       context: .
@@ -127,7 +127,7 @@ services:
       Integrations__Gateway__ServiceName: wso2
       Integrations__Gateway__Key: ${GATEWAY_INTERNAL_KEY:?Set GATEWAY_INTERNAL_KEY in .env}
   notification:
-    restart: unless-stopped
+    restart: "no"
     healthcheck: *dotnet-health
     build:
       context: .
@@ -151,7 +151,7 @@ services:
       Delivery__RetrySeconds: ${NOTIFICATION_RETRY_SECONDS:-15}
       Delivery__MaxAttempts: ${NOTIFICATION_MAX_ATTEMPTS:-3}
   provisioning:
-    restart: unless-stopped
+    restart: "no"
     healthcheck: *dotnet-health
     build:
       context: .
@@ -165,7 +165,7 @@ services:
       Simulation__FailureCode: ${PROVISIONING_FAILURE_CODE:-}
       Simulation__DelayMilliseconds: ${PROVISIONING_DELAY_MILLISECONDS:-0}
   gateway:
-    restart: unless-stopped
+    restart: "no"
     healthcheck: *dotnet-health
     build:
       context: .
@@ -183,7 +183,7 @@ services:
   rabbitmq:
     image: rabbitmq:4.1-management-alpine
     hostname: rabbitmq
-    restart: unless-stopped
+    restart: "no"
     environment:
       RABBITMQ_DEFAULT_USER: sricare-admin
       RABBITMQ_DEFAULT_PASS: ${BROKER_ADMIN_PASSWORD:?Set BROKER_ADMIN_PASSWORD}
@@ -199,6 +199,7 @@ services:
       retries: 12
       start_period: 60s
   rabbitmq-init:
+    restart: "no"
     image: curlimages/curl:8.14.1
     depends_on:
       rabbitmq:
@@ -213,7 +214,7 @@ services:
   consul:
     image: hashicorp/consul:1.21
     command: ['agent', '-server', '-bootstrap-expect=1', '-client=0.0.0.0', '-ui', '-data-dir=/consul/data', '-config-dir=/consul/config']
-    restart: unless-stopped
+    restart: "no"
     ports:
       - '127.0.0.1:8500:8500'
     volumes:
@@ -228,7 +229,7 @@ services:
     build:
       context: .
       dockerfile: middleware/wso2/Dockerfile
-    restart: unless-stopped
+    restart: "no"
     depends_on:
       rabbitmq-init:
         condition: service_completed_successfully
@@ -248,7 +249,7 @@ services:
     build:
       context: .
       dockerfile: backend/SriCare.ApiGateway/Dockerfile
-    restart: unless-stopped
+    restart: "no"
     healthcheck: *dotnet-health
     environment:
       <<: *business
@@ -262,7 +263,7 @@ services:
   web-frontend:
     build:
       context: ./frontend
-    restart: unless-stopped
+    restart: "no"
     depends_on:
       - api-gateway
     ports:

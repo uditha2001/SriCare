@@ -102,7 +102,9 @@ public sealed class CustomerDirectory(CustomerDbContext db)
         foreach (var customer in new[]
         {
             new Customer { Id = DemoData.CustomerOne, FirstName = "Dilani", LastName = "Perera", Email = "dilani@example.test" },
-            new Customer { Id = DemoData.CustomerTwo, FirstName = "Naveen", LastName = "Jayasinghe", Email = "naveen@example.test" }
+            new Customer { Id = DemoData.CustomerTwo, FirstName = "Naveen", LastName = "Jayasinghe", Email = "naveen@example.test" },
+            new Customer { Id = DemoData.CustomerThree, FirstName = "Demo", LastName = "Customer 3", Email = "customer3@example.test" },
+            new Customer { Id = DemoData.CustomerFour, FirstName = "Demo", LastName = "Customer 4", Email = "customer4@example.test" }
         })
         {
             if (!await db.Customers.AnyAsync(x => x.Id == customer.Id, ct)) db.Customers.Add(customer);
@@ -111,10 +113,13 @@ public sealed class CustomerDirectory(CustomerDbContext db)
         {
             new Subscriber { Id = DemoData.SubscriberOne, CustomerId = DemoData.CustomerOne, MobileNumber = "+94700000001", AccountNumber = "DEMO-1001", SubscriberType = SubscriberType.Postpaid },
             new Subscriber { Id = DemoData.SubscriberTwo, CustomerId = DemoData.CustomerOne, MobileNumber = "+94700000002", AccountNumber = "DEMO-1002" },
-            new Subscriber { Id = DemoData.SubscriberThree, CustomerId = DemoData.CustomerTwo, MobileNumber = "+94700000003", AccountNumber = "DEMO-1003", SubscriberType = SubscriberType.Postpaid }
+            new Subscriber { Id = DemoData.SubscriberThree, CustomerId = DemoData.CustomerTwo, MobileNumber = "+94700000003", AccountNumber = "DEMO-1003", SubscriberType = SubscriberType.Postpaid },
+            new Subscriber { Id = DemoData.SubscriberFour, CustomerId = DemoData.CustomerThree, MobileNumber = "+94764359403", AccountNumber = "DEMO-1004" },
+            new Subscriber { Id = DemoData.SubscriberFive, CustomerId = DemoData.CustomerFour, MobileNumber = "+94761615108", AccountNumber = "DEMO-1005" }
         })
         {
-            if (!await db.Subscribers.AnyAsync(x => x.Id == subscriber.Id, ct)) db.Subscribers.Add(subscriber);
+            if (!await db.Subscribers.AnyAsync(x => x.Id == subscriber.Id || x.MobileNumber == subscriber.MobileNumber, ct))
+                db.Subscribers.Add(subscriber);
         }
         await db.SaveChangesAsync(ct);
     }

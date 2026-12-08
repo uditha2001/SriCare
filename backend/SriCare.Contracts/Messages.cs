@@ -47,7 +47,11 @@ public static class DemoData
 {
     public static readonly Guid CustomerOne = Guid.Parse("10000000-0000-4000-8000-000000000001");
     public static readonly Guid CustomerTwo = Guid.Parse("10000000-0000-4000-8000-000000000002");
+    public static readonly Guid CustomerThree = Guid.Parse("10000000-0000-4000-8000-000000000003");
+    public static readonly Guid CustomerFour = Guid.Parse("10000000-0000-4000-8000-000000000004");
     public static readonly Guid SubscriberOne = Guid.Parse("20000000-0000-4000-8000-000000000001");
     public static readonly Guid SubscriberTwo = Guid.Parse("20000000-0000-4000-8000-000000000002");
     public static readonly Guid SubscriberThree = Guid.Parse("20000000-0000-4000-8000-000000000003");
+    public static readonly Guid SubscriberFour = Guid.Parse("20000000-0000-4000-8000-000000000004");
+    public static readonly Guid SubscriberFive = Guid.Parse("20000000-0000-4000-8000-000000000005");
 }
