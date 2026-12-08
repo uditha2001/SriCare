@@ -1,7 +1,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
+ENV NUGET_ENHANCED_MAX_NETWORK_TRY_COUNT=10 \
+	NUGET_ENHANCED_NETWORK_RETRY_DELAY_MILLISECONDS=2000 \
+	NUGET_HTTP_TIMEOUT_SECONDS=300
 COPY backend/ .
-RUN dotnet publish IdentityService/IdentityService.csproj -c Release -o /app
+RUN dotnet restore IdentityService/IdentityService.csproj --disable-parallel
+RUN dotnet publish IdentityService/IdentityService.csproj -c Release -o /app --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app

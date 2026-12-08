@@ -22,7 +22,7 @@ docker compose -f docker-compose.yml -f compose.debug.yml up --build -d
 .\scripts\Test-IntegratedWorkflow.ps1
 ```
 
-Use a fresh test stack with the demo flags enabled and an unregistered fictional number. This script checks gateway readiness, broker-driven OTP, WSO2 dashboard and provisioning, hosted checkout, automatic balance settlement and independent notification fan-out. Run it against a separate test deployment to preserve demonstration fixtures.
+Use PowerShell 7 and a fresh test stack with the demo flags enabled and an unregistered fictional number. The script checks gateway readiness and access rules, broker-driven OTP, WSO2 dashboard and provisioning, hosted checkout, automatic balance settlement, and independent notification fan-out. It also submits a service issue through WSO2 and waits for the resulting RabbitMQ notification. Run it against a separate test deployment to preserve demonstration fixtures.
 
 The latest native run reached registration and left an OTP outbox row in PostgreSQL while RabbitMQ quorum consumers were timing out. The tests above still need a complete run on a Docker-enabled host. The Vite preview smoke test covered static assets and deep-link HTML. Browser interaction and the Compose Nginx runtime remain separate checks.
 

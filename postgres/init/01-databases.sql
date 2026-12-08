@@ -31,12 +31,13 @@ FROM service_databases
 \gexec
 
 SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', datname)
-FROM pg_database WHERE datname IN ('postgres', 'template0', 'template1') OR datname IN (SELECT database_name FROM service_databases)
+FROM pg_database WHERE datname IN ('postgres', 'template0', 'template1', current_user)
+   OR datname IN (SELECT database_name FROM service_databases)
 \gexec
 
 SELECT format('REVOKE ALL ON DATABASE %I FROM %I', d.datname, service.role_name)
 FROM pg_database d CROSS JOIN service_databases service
-WHERE d.datname IN ('postgres', 'template0', 'template1')
+WHERE d.datname IN ('postgres', 'template0', 'template1', current_user)
    OR (d.datname IN (SELECT database_name FROM service_databases) AND d.datname <> service.database_name)
 \gexec
 

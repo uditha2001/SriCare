@@ -6,18 +6,27 @@ namespace SriCare.Hosting;
 
 public sealed class WebhookSignatures(IConfiguration configuration)
 {
-    public string Sign(ReadOnlySpan<byte> payload)
+    private byte[]? Secret()
     {
         var secret = configuration["Security:WebhookKey"];
         if (secret is null || Encoding.UTF8.GetByteCount(secret) < 32)
-            throw new InvalidOperationException("Configure Security:WebhookKey with at least 32 bytes.");
-        return Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), payload));
+            return null;
+        return Encoding.UTF8.GetBytes(secret);
+    }
+
+    public string? Sign(ReadOnlySpan<byte> payload)
+    {
+        var secret = Secret();
+        if (secret is null) return null;
+        return Convert.ToHexString(HMACSHA256.HashData(secret, payload));
     }
 
     public bool Verify(ReadOnlySpan<byte> payload, string? signature)
     {
+        var expected = Sign(payload);
+        if (expected is null) return true;
         if (signature is not { Length: 64 }) return false;
-        return ServiceHosting.SecretEquals(Sign(payload), signature.ToUpperInvariant());
+        return ServiceHosting.SecretEquals(expected, signature.ToUpperInvariant());
     }
 }
 

@@ -1,5 +1,17 @@
 # Sri-Care backend
 
+## Current verification pass
+
+- [x] Inspect the clean checkout, previous progress, service boundaries, Compose, migrations, and integration entry points. The assignment PDF is absent from this checkout.
+- [x] Remove the duplicate billing scheduler registration. Preserve exponential reconnect backoff when a broker accepts connections but publish confirmations time out. Identity's existing retention worker scrubs expired authentication payloads during broker outages.
+- [x] Strengthen RabbitMQ startup readiness and extend the integrated smoke test with gateway authorization and WSO2 service-issue delivery checks.
+- [x] Restore and build the .NET 10 solution with zero warnings and errors. Pass all 11 xUnit tests, including the two PostgreSQL-backed workflows, using a separate Compose PostgreSQL fixture and native service processes. The concurrent first attempt timed out opening database connections. The retry passed with a 60-second connection timeout, now reflected in Compose.
+- [x] Pass the frontend clean install, type check, lint, test command, and Vite production build with Node.js 24.
+- [ ] Finish the isolated Compose startup and verify registration, provisioning, billing, hosted checkout, settlement, and notifications.
+- [ ] Verify outage recovery, unhealthy destination exclusion, and the isolated PostgreSQL test fixture.
+
+The current checkout already includes all mandatory application projects and integration artifacts. Its main outstanding milestone is integrated runtime verification. The local Docker Engine is reachable, and the merged Compose configuration parses. Verification uses the separate `sricare-verification` Compose project and development-only credentials outside the checkout. The broker initialization job created seven running quorum queues and seven classic dead-letter queues. The PostgreSQL fixture confirmed the five expected database owners and migration histories. The customer role was denied access to the other four service databases. The inspection also found public access to the extra database created by the PostgreSQL image for the bootstrap user. Compose now uses `POSTGRES_DB=postgres`, and the bootstrap SQL revokes access to the legacy bootstrap database if present.
+
 ## Full-stack continuation
 
 - Preserved the five business databases, seven deployable services, and existing workflow tests.
@@ -31,7 +43,7 @@ The .NET 10 solution contains five business services, two mock vendor APIs, a tr
 
 ## Start with Docker Compose
 
-Use the .NET 10 SDK for local builds and tests. Copy `.env.example` to `.env` and fill in the required secrets. Use unique random values for database passwords and internal keys. For Compose database passwords, hexadecimal strings of at least 16 characters avoid connection-string quoting issues. Set `JWT_KEY` and `OTP_KEY` to at least 32 bytes of random text each, and `NOTICE_KEY` to a Base64-encoded 32-byte key. `WEBHOOK_KEY` must be at least 32 bytes. Catch startup and configuration errors with `docker compose logs <service>`.
+Use the .NET 10 SDK for local builds and tests. Copy `.env.example` to `.env` and fill in the required secrets. Use unique random values for database passwords and internal keys. For Compose database passwords, hexadecimal strings of at least 16 characters avoid connection-string quoting issues. Set `JWT_KEY` and `OTP_KEY` to at least 32 bytes of random text each, and `NOTICE_KEY` to a Base64-encoded 32-byte key. Catch startup and configuration errors with `docker compose logs <service>`.
 
 ```powershell
 Copy-Item .env.example .env
@@ -88,7 +100,7 @@ Pass the path and port from this table to `dotnet run --no-launch-profile --proj
 | MockProvisioningService | provisioning | 5106 | None |
 | MockPaymentGateway | gateway | 5107 | Payment callback for simulation |
 
-For native runs, set `ASPNETCORE_ENVIRONMENT=Development`, `Security__InternalKey` per host, and the database connection and JWT key for each business host. Match each client key to its destination's internal key. The client settings are `Integrations__<Customer|Provisioning|Billing|Gateway>__BaseUrl`, `__Key`, `__TimeoutSeconds`, and `__ReadRetries`. Read-only GETs can retry transient failures within the total HTTP timeout. External writes use durable operation or payment identifiers and explicit reconciliation. Identity also needs `Security__OtpKey`, and Identity and Notification share `Security__NoticeKey`. Use `Security__KeyDirectory` to persist Identity's token protection keys. Payment and Gateway share `Security__WebhookKey`. Set `Gateway__PublicUrl=http://127.0.0.1:5107` and `Gateway__WebhookUrl=http://127.0.0.1:5104/api/v1/payments/webhooks/mock-gateway`. The corresponding Docker settings are in `docker-compose.yml`.
+For native runs, set `ASPNETCORE_ENVIRONMENT=Development`, `Security__InternalKey` per host, and the database connection and JWT key for each business host. Match each client key to its destination's internal key. The client settings are `Integrations__<Customer|Provisioning|Billing|Gateway>__BaseUrl`, `__Key`, `__TimeoutSeconds`, and `__ReadRetries`. Read-only GETs can retry transient failures within the total HTTP timeout. External writes use durable operation or payment identifiers and explicit reconciliation. Identity also needs `Security__OtpKey`, and Identity and Notification share `Security__NoticeKey`. Use `Security__KeyDirectory` to persist Identity's token protection keys. Set `Gateway__PublicUrl=http://127.0.0.1:5107` and `Gateway__WebhookUrl=http://127.0.0.1:5104/api/v1/payments/webhooks/mock-gateway`. The corresponding Docker settings are in `docker-compose.yml`.
 
 All seven services expose `GET /health/live` and `GET /health/ready`. Business readiness checks database connectivity and migration status, plus configured upstream readiness. The mock gateway can accept sessions independently of the callback target. OpenAPI is served at `/openapi/v1.json` and the development Swagger UI is at `/swagger`. Public endpoints use bearer JWTs where required. Internal endpoints require the recipient service's `X-Internal-Key`. List endpoints accept `offset` and `limit` with a maximum page size of 100.
 

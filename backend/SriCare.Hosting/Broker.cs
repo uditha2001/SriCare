@@ -90,7 +90,6 @@ public static class Broker
                 {
                     await using var connection = await ConnectAsync(config, ct);
                     await using var channel = await connection.CreateChannelAsync(new CreateChannelOptions(true, true), ct);
-                    delay = 1;
                     while (channel.IsOpen && !ct.IsCancellationRequested)
                     {
                         var now = DateTimeOffset.UtcNow;
@@ -99,7 +98,9 @@ public static class Broker
                             await CleanOutboxAsync(now, ct);
                             nextCleanup = now.AddHours(1);
                         }
-                        if (!await PublishNextAsync(channel, ct)) await Task.Delay(500, ct);
+                        var workFound = await PublishNextAsync(channel, ct);
+                        delay = 1;
+                        if (!workFound) await Task.Delay(500, ct);
                     }
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested)

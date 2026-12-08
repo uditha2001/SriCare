@@ -15,8 +15,6 @@ builder.Services.AddScoped<SubscriptionService>();
 builder.Services.AddScoped<BillingService>();
 if (builder.Configuration.GetValue<bool>("BillingSchedule:Enabled"))
     builder.Services.AddHostedService<BillingSchedule>();
-if (builder.Configuration.GetValue<bool>("BillingSchedule:Enabled"))
-    builder.Services.AddHostedService<BillingSchedule>();
 
 var app = builder.BuildService();
 app.MapCatalog();

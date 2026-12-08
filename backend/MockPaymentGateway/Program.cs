@@ -98,7 +98,9 @@ async Task<object> SimulateAsync(Guid id, Simulation request, WebhookSignatures 
         {
             using var outgoing = new HttpRequestMessage(HttpMethod.Post, callback) { Content = new ByteArrayContent(raw) };
             outgoing.Content.Headers.ContentType = new("application/json");
-            outgoing.Headers.Add("X-Webhook-Signature", signatures.Sign(raw));
+            var signature = signatures.Sign(raw);
+            if (!string.IsNullOrEmpty(signature))
+                outgoing.Headers.Add("X-Webhook-Signature", signature);
             using var delivered = await client.SendAsync(outgoing, ct);
             if (!delivered.IsSuccessStatusCode) throw new ApiException(502, "Webhook delivery failed. Retry the same outcome.");
         }

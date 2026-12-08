@@ -12,7 +12,7 @@ x-dotnet-health: &dotnet-health
   interval: 10s
   timeout: 4s
   retries: 12
-  start_period: 20s
+  start_period: 45s
 
 services:
   postgres:
@@ -22,6 +22,7 @@ services:
       - '127.0.0.1:5432:5432'
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-sricare_bootstrap}
+      POSTGRES_DB: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?Set IDENTITY_DB_PASSWORD in .env}
       CUSTOMER_DB_PASSWORD: ${CUSTOMER_DB_PASSWORD:?Set CUSTOMER_DB_PASSWORD in .env}
@@ -52,7 +53,7 @@ services:
       Consul__ServiceName: identity
       Broker__Uri: amqp://sricare-app:${BROKER_APP_PASSWORD:?Set BROKER_APP_PASSWORD}@rabbitmq:5672/sricare
       Security__InternalKey: ${IDENTITY_INTERNAL_KEY:?Set IDENTITY_INTERNAL_KEY in .env}
-      ConnectionStrings__Database: 'Host=postgres;Database=sricare_identity_db;Username=sricare_identity;Password=${IDENTITY_DB_PASSWORD:?Set IDENTITY_DB_PASSWORD in .env}'
+      ConnectionStrings__Database: 'Host=postgres;Timeout=60;Database=sricare_identity_db;Username=sricare_identity;Password=${IDENTITY_DB_PASSWORD:?Set IDENTITY_DB_PASSWORD in .env}'
       Integrations__Customer__BaseUrl: http://customer:8080
       Integrations__Customer__ServiceName: customer
       Integrations__Customer__Key: ${CUSTOMER_INTERNAL_KEY:?Set CUSTOMER_INTERNAL_KEY in .env}
@@ -76,7 +77,7 @@ services:
       <<: *business
       Consul__ServiceName: customer
       Security__InternalKey: ${CUSTOMER_INTERNAL_KEY:?Set CUSTOMER_INTERNAL_KEY in .env}
-      ConnectionStrings__Database: 'Host=postgres;Database=sricare_customer_db;Username=sricare_customer;Password=${CUSTOMER_DB_PASSWORD:?Set CUSTOMER_DB_PASSWORD in .env}'
+      ConnectionStrings__Database: 'Host=postgres;Timeout=60;Database=sricare_customer_db;Username=sricare_customer;Password=${CUSTOMER_DB_PASSWORD:?Set CUSTOMER_DB_PASSWORD in .env}'
   core:
     restart: unless-stopped
     healthcheck: *dotnet-health
@@ -95,7 +96,7 @@ services:
       BillingSchedule__MonthlyEnabled: ${BILLING_MONTHLY_ENABLED:-false}
       Broker__Uri: amqp://sricare-app:${BROKER_APP_PASSWORD:?Set BROKER_APP_PASSWORD}@rabbitmq:5672/sricare
       Security__InternalKey: ${CORE_INTERNAL_KEY:?Set CORE_INTERNAL_KEY in .env}
-      ConnectionStrings__Database: 'Host=postgres;Database=sricare_core_db;Username=sricare_core;Password=${CORE_DB_PASSWORD:?Set CORE_DB_PASSWORD in .env}'
+      ConnectionStrings__Database: 'Host=postgres;Timeout=60;Database=sricare_core_db;Username=sricare_core;Password=${CORE_DB_PASSWORD:?Set CORE_DB_PASSWORD in .env}'
       Integrations__Customer__BaseUrl: http://customer:8080
       Integrations__Customer__ServiceName: customer
       Integrations__Customer__Key: ${CUSTOMER_INTERNAL_KEY:?Set CUSTOMER_INTERNAL_KEY in .env}
@@ -118,14 +119,13 @@ services:
       Consul__ServiceName: payment
       Broker__Uri: amqp://sricare-app:${BROKER_APP_PASSWORD:?Set BROKER_APP_PASSWORD}@rabbitmq:5672/sricare
       Security__InternalKey: ${PAYMENT_INTERNAL_KEY:?Set PAYMENT_INTERNAL_KEY in .env}
-      ConnectionStrings__Database: 'Host=postgres;Database=sricare_payment_db;Username=sricare_payment;Password=${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}'
+      ConnectionStrings__Database: 'Host=postgres;Timeout=60;Database=sricare_payment_db;Username=sricare_payment;Password=${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}'
       Integrations__Billing__BaseUrl: http://core:8080
       Integrations__Billing__ServiceName: core
       Integrations__Billing__Key: ${CORE_INTERNAL_KEY:?Set CORE_INTERNAL_KEY in .env}
       Integrations__Gateway__BaseUrl: http://wso2-micro-integrator:8290
       Integrations__Gateway__ServiceName: wso2
       Integrations__Gateway__Key: ${GATEWAY_INTERNAL_KEY:?Set GATEWAY_INTERNAL_KEY in .env}
-      Security__WebhookKey: ${WEBHOOK_KEY:?Set WEBHOOK_KEY in .env}
   notification:
     restart: unless-stopped
     healthcheck: *dotnet-health
@@ -142,7 +142,7 @@ services:
       Consul__ServiceName: notification
       Broker__Uri: amqp://sricare-app:${BROKER_APP_PASSWORD:?Set BROKER_APP_PASSWORD}@rabbitmq:5672/sricare
       Security__InternalKey: ${NOTIFICATION_INTERNAL_KEY:?Set NOTIFICATION_INTERNAL_KEY in .env}
-      ConnectionStrings__Database: 'Host=postgres;Database=sricare_notification_db;Username=sricare_notification;Password=${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}'
+      ConnectionStrings__Database: 'Host=postgres;Timeout=60;Database=sricare_notification_db;Username=sricare_notification;Password=${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}'
       Integrations__Customer__BaseUrl: http://customer:8080
       Integrations__Customer__ServiceName: customer
       Integrations__Customer__Key: ${CUSTOMER_INTERNAL_KEY:?Set CUSTOMER_INTERNAL_KEY in .env}
@@ -177,7 +177,6 @@ services:
       Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: Warning
       Demo__IntegrationEndpoints: ${DEMO_INTEGRATIONS:-false}
       Security__InternalKey: ${GATEWAY_INTERNAL_KEY:?Set GATEWAY_INTERNAL_KEY in .env}
-      Security__WebhookKey: ${WEBHOOK_KEY:?Set WEBHOOK_KEY in .env}
       Gateway__PublicUrl: ${WEB_PUBLIC_URL:-http://127.0.0.1:5080}
       Gateway__ReturnUrl: ${WEB_PUBLIC_URL:-http://127.0.0.1:5080}
       Gateway__WebhookUrl: http://payment:8080/api/v1/payments/webhooks/mock-gateway
@@ -188,15 +187,17 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: sricare-admin
       RABBITMQ_DEFAULT_PASS: ${BROKER_ADMIN_PASSWORD:?Set BROKER_ADMIN_PASSWORD}
+      RABBITMQ_CTL_ERL_ARGS: '+S 1:1 +A 1'
     ports:
       - '127.0.0.1:15672:15672'
     volumes:
       - broker-data:/var/lib/rabbitmq
     healthcheck:
-      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      test: ['CMD-SHELL', 'rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_local_alarms']
       interval: 10s
-      timeout: 6s
+      timeout: 10s
       retries: 12
+      start_period: 60s
   rabbitmq-init:
     image: curlimages/curl:8.14.1
     depends_on:
