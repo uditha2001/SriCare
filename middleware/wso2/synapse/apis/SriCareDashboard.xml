@@ -6,7 +6,7 @@
     <sequence key="SriCareResolve"/>
     <property name="Authorization" expression="$ctx:caller" scope="transport"/>
     <property name="X-Correlation-Id" expression="$ctx:correlation" scope="transport"/>
-    <property name="NO_ENTITY_BODY" value="true" scope="axis2"/>
+    <property name="NO_ENTITY_BODY" value="true" scope="axis2" type="BOOLEAN"/>
     <property name="REST_URL_POSTFIX" action="remove" scope="axis2"/>
     <property name="uri.var.target" expression="concat($ctx:backendBase, '/api/v1/customers/me')" scope="default"/>
     <call><endpoint><http method="get" uri-template="{uri.var.target}">
@@ -20,7 +20,7 @@ mc.setProperty("profile", JSON.stringify(mc.getPayloadJSON()));
 ]]></script>
     <property name="Authorization" expression="$ctx:caller" scope="transport"/>
     <property name="X-Correlation-Id" expression="$ctx:correlation" scope="transport"/>
-    <property name="NO_ENTITY_BODY" value="true" scope="axis2"/>
+    <property name="NO_ENTITY_BODY" value="true" scope="axis2" type="BOOLEAN"/>
     <property name="REST_URL_POSTFIX" action="remove" scope="axis2"/>
     <property name="uri.var.target" expression="concat($ctx:backendBase, '/api/v1/customers/me/subscribers')" scope="default"/>
     <call><endpoint><http method="get" uri-template="{uri.var.target}">
@@ -36,7 +36,7 @@ mc.setProperty("subscribers", JSON.stringify(mc.getPayloadJSON()));
     <sequence key="SriCareResolve"/>
     <property name="Authorization" expression="$ctx:caller" scope="transport"/>
     <property name="X-Correlation-Id" expression="$ctx:correlation" scope="transport"/>
-    <property name="NO_ENTITY_BODY" value="true" scope="axis2"/>
+    <property name="NO_ENTITY_BODY" value="true" scope="axis2" type="BOOLEAN"/>
     <property name="REST_URL_POSTFIX" action="remove" scope="axis2"/>
     <property name="uri.var.target" expression="concat($ctx:backendBase, '/api/v1/subscriptions')" scope="default"/>
     <call><endpoint><http method="get" uri-template="{uri.var.target}">
@@ -50,7 +50,7 @@ mc.setProperty("subscriptions", JSON.stringify(mc.getPayloadJSON()));
 ]]></script>
     <property name="Authorization" expression="$ctx:caller" scope="transport"/>
     <property name="X-Correlation-Id" expression="$ctx:correlation" scope="transport"/>
-    <property name="NO_ENTITY_BODY" value="true" scope="axis2"/>
+    <property name="NO_ENTITY_BODY" value="true" scope="axis2" type="BOOLEAN"/>
     <property name="REST_URL_POSTFIX" action="remove" scope="axis2"/>
     <property name="uri.var.target" expression="concat($ctx:backendBase, '/api/v1/bills/outstanding')" scope="default"/>
     <call><endpoint><http method="get" uri-template="{uri.var.target}">

@@ -1,7 +1,7 @@
 <sequence xmlns="http://ws.apache.org/ns/synapse" name="SriCareResolve">
     <property name="REST_URL_POSTFIX" action="remove" scope="axis2"/>
     <property name="HTTP_METHOD" value="GET" scope="axis2"/>
-    <property name="NO_ENTITY_BODY" value="true" scope="axis2"/>
+    <property name="NO_ENTITY_BODY" value="true" scope="axis2" type="BOOLEAN"/>
     <property name="Authorization" action="remove" scope="transport"/>
     <property name="X-Internal-Key" action="remove" scope="transport"/>
     <property name="uri.var.consulLookup" expression="concat(get-property('env','CONSUL_HTTP_URL'), '/v1/health/service/', $ctx:uri.var.service, '?passing=true')"/>

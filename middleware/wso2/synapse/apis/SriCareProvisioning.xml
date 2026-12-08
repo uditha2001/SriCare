@@ -68,7 +68,7 @@ mc.setPayloadJSON({ externalOperationId: r.externalOperationId, status: r.status
     <sequence key="SriCareResolve"/>
     <property name="X-Internal-Key" expression="$ctx:vendorKey" scope="transport"/>
     <property name="X-Correlation-Id" expression="$ctx:correlation" scope="transport"/>
-    <property name="NO_ENTITY_BODY" value="true" scope="axis2"/>
+    <property name="NO_ENTITY_BODY" value="true" scope="axis2" type="BOOLEAN"/>
     <property name="uri.var.target" expression="concat($ctx:backendBase, '/api/v1/provisioning/operations/', $ctx:uri.var.id)" scope="default"/>
     <property name="HTTP_METHOD" value="GET" scope="axis2"/>
     <call><endpoint><http method="get" uri-template="{uri.var.target}">
